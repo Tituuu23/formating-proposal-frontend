@@ -1,28 +1,48 @@
- import React, { useState } from 'react';
+import React, { useState } from 'react';
 import ProposalCard from './ProposalCard';
 import EmptyState from './EmptyState';
-import { Search, Filter } from 'lucide-react';
+import { Search, Filter, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
 
-/**
- * ProposalList Component (PRD 7.4 & FR-04)
- * Menampilkan kumpulan kartu proposal atau EmptyState jika kosong.
- *
- * Props:
- * - proposals: Array<Proposal> (daftar proposal yang tersimpan)
- * - onPreview: function (callback untuk membuka pratinjau)
- * - onDelete: function (callback untuk menghapus proposal)
- * - onNewProposalClick: function (opsional, untuk navigasi ke form saat kosong)
- */
 export default function ProposalList({
   proposals = [],
+  isLoading = false,
+  error = null,
+  onRetry,
   onPreview,
+  onEdit,
   onDelete,
-  onNewProposalClick
+  editingProposalId = null,
+  deletingProposalId = null,
+  onNewProposalClick,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  // Conditional Rendering: if proposals array is empty (PRD 7.6 & 10.6)
+  if (isLoading) {
+    return (
+      <div className="state-box" role="status" aria-live="polite">
+        <Loader2 size={24} className="spin-icon" aria-hidden="true" />
+        <p className="state-box-title">Memuat data proposal dari server NestJS...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="state-box is-error" role="alert">
+        <AlertTriangle size={24} aria-hidden="true" />
+        <p className="state-box-title">Gagal memuat daftar proposal</p>
+        <p className="state-box-desc">{error}</p>
+        {onRetry && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={onRetry}>
+            <RefreshCw size={14} aria-hidden="true" />
+            Muat Ulang
+          </button>
+        )}
+      </div>
+    );
+  }
+
   if (!proposals || proposals.length === 0) {
     return (
       <EmptyState
@@ -32,7 +52,6 @@ export default function ProposalList({
     );
   }
 
-  // Filter proposals based on query & status
   const filteredProposals = proposals.filter((p) => {
     const matchesSearch =
       p.judulKegiatan?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -48,17 +67,17 @@ export default function ProposalList({
 
   return (
     <div className="proposal-list-wrapper">
-      {/* Search & Filter Toolbar */}
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
         <div style={{ position: 'relative', flex: '1', minWidth: '220px' }}>
           <Search
             size={16}
+            aria-hidden="true"
             style={{
               position: 'absolute',
               left: '0.75rem',
               top: '50%',
               transform: 'translateY(-50%)',
-              color: 'var(--text-muted)'
+              color: 'var(--text-muted)',
             }}
           />
           <input
@@ -66,16 +85,18 @@ export default function ProposalList({
             className="form-input"
             style={{ paddingLeft: '2.25rem' }}
             placeholder="Cari judul proker, himpunan, atau PJ..."
+            aria-label="Cari proposal"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Filter size={15} color="var(--text-secondary)" />
+          <Filter size={15} color="var(--text-secondary)" aria-hidden="true" />
           <select
             className="form-select"
             style={{ width: 'auto', minWidth: '130px' }}
+            aria-label="Filter status proposal"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -88,7 +109,7 @@ export default function ProposalList({
 
       {filteredProposals.length === 0 ? (
         <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          Tidak ada proposal yang sesuai dengan pencarian "{searchQuery}".
+          Tidak ada proposal yang sesuai dengan pencarian &ldquo;{searchQuery}&rdquo;.
         </div>
       ) : (
         <div className="proposal-cards-grid">
@@ -97,7 +118,10 @@ export default function ProposalList({
               key={proposal.id}
               proposal={proposal}
               onPreview={onPreview}
+              onEdit={onEdit}
               onDelete={onDelete}
+              isEditing={editingProposalId === proposal.id}
+              isDeleting={deletingProposalId === proposal.id}
             />
           ))}
         </div>

@@ -1,0 +1,76 @@
+@baseUrl = http://localhost:3001
+
+### 1. GET All Proposals
+GET {{baseUrl}}/proposals
+Accept: application/json
+
+### 2. GET Single Proposal by ID (Valid)
+GET {{baseUrl}}/proposals/1
+Accept: application/json
+
+### 3. POST Create Proposal (Valid)
+POST {{baseUrl}}/proposals
+Content-Type: application/json
+
+{
+  "judulKegiatan": "Telkom Informatics Olympiad & Tech Expo 2026",
+  "namaOrganisasi": "HIMA S1 Informatika Telkom University",
+  "penanggungJawab": "Muhammad Arya Pratama (NIM 1301230045)",
+  "latarBelakang": "Perkembangan pesat kecerdasan buatan dan rekayasa perangkat lunak menuntut mahasiswa untuk memiliki kompetensi teknis yang tinggi.",
+  "tujuan": "1. Meningkatkan keterampilan pemecahan masalah mahasiswa.\n2. Memperkenalkan inovasi riset mahasiswa ke industri teknologi.",
+  "tanggalKegiatan": "2026-12-14",
+  "lokasi": "Gedung Damar Auditorium & BTP Telkom University",
+  "anggaran": 18500000,
+  "status": "Draft",
+  "isPrioritas": true
+}
+
+### 4. PATCH Update Proposal (Valid)
+PATCH {{baseUrl}}/proposals/3
+Content-Type: application/json
+
+{
+  "status": "Lengkap",
+  "anggaran": 20000000,
+  "lokasi": "Telkom Convention Hall & Auditorium Damar"
+}
+
+### 5. DELETE Proposal by ID (Valid)
+DELETE {{baseUrl}}/proposals/3
+Accept: application/json
+
+### 6. ERROR TEST — 400 Bad Request (ValidationPipe gagal)
+POST {{baseUrl}}/proposals
+Content-Type: application/json
+
+{
+  "judulKegiatan": "AI",
+  "namaOrganisasi": "HM",
+  "penanggungJawab": "A",
+  "latarBelakang": "Pendek",
+  "tujuan": "Pendek",
+  "tanggalKegiatan": "bukan-tanggal",
+  "lokasi": "A",
+  "anggaran": -5000,
+  "status": "Disetujui"
+}
+
+### 7. ERROR TEST — 404 NotFoundException (ID tidak ditemukan)
+GET {{baseUrl}}/proposals/999
+Accept: application/json
+
+### 8. ERROR TEST — 409 ConflictException (Duplikat judul + organisasi)
+POST {{baseUrl}}/proposals
+Content-Type: application/json
+
+{
+  "judulKegiatan": "TechFest Telkom 2026: AI & Robotics Exhibition",
+  "namaOrganisasi": "HIMA S1 Informatika Telkom University",
+  "penanggungJawab": "Dimas Rizky Ramadhan (NIM 1301223049)",
+  "latarBelakang": "Uji coba pengiriman proposal dengan judul dan organisasi yang sudah terdaftar.",
+  "tujuan": "Memastikan backend menolak data duplikat dengan 409 ConflictException.",
+  "tanggalKegiatan": "2026-11-20",
+  "lokasi": "Auditorium Gedung Damar",
+  "anggaran": 15000000,
+  "status": "Draft"
+}
