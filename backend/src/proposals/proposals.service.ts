@@ -4,137 +4,156 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma, ProposalStatus as PrismaProposalStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProposalDto } from './dto/create-proposal.dto.js';
 import { UpdateProposalDto } from './dto/update-proposal.dto.js';
-import { Proposal } from './entities/proposal.entity.js';
+import { Proposal, type ProposalStatus } from './entities/proposal.entity.js';
+
+export interface ProposalOrganizationStat {
+  namaOrganisasi: string;
+  jumlahProposal: number;
+  totalAnggaran: number;
+}
+
+export interface ProposalStats {
+  totalProposals: number;
+  draftCount: number;
+  lengkapCount: number;
+  prioritasCount: number;
+  totalAnggaran: number;
+  rataRataAnggaran: number;
+  anggaranTertinggi: number;
+  anggaranTerendah: number;
+  byOrganisasi: ProposalOrganizationStat[];
+}
 
 @Injectable()
 export class ProposalsService {
-  private proposals: Proposal[] = [
-    {
-      id: 1,
-      judulKegiatan: 'TechFest Telkom 2026: AI & Robotics Exhibition',
-      namaOrganisasi: 'HIMA S1 Informatika Telkom University',
-      penanggungJawab: 'Dimas Rizky Ramadhan (NIM 1301223049)',
-      latarBelakang:
-        'Perkembangan pesat kecerdasan buatan dan otomasi robotika menuntut mahasiswa untuk memiliki daya saing global. Melalui TechFest Telkom 2026, mahasiswa diberikan panggung apresiasi, kompetisi ide solutif, serta jejaring dengan praktisi industri.',
-      tujuan:
-        '1. Menyelenggarakan kompetisi inovasi AI tingkat nasional.\n2. Memamerkan prototipe teknologi karya mahasiswa Telkom University.\n3. Menghubungkan bakat mahasiswa dengan kebutuhan industri teknologi.',
-      tanggalKegiatan: '2026-11-20',
-      lokasi: 'Auditorium Gedung Damar & Telkom Convention Hall',
-      anggaran: 15000000,
-      status: 'Lengkap',
-      isPrioritas: true,
-      createdAt: new Date('2026-10-24T07:00:00.000Z'),
-      updatedAt: new Date('2026-10-24T07:00:00.000Z'),
-    },
-    {
-      id: 2,
-      judulKegiatan: 'Upgrading Organisasi & Leadership Training Himpunan',
-      namaOrganisasi: 'BEM Fakultas Informatika Telkom University',
-      penanggungJawab: 'Annisa Putri Maharani (NIM 1302220012)',
-      latarBelakang:
-        'Transisi kepengurusan memerlukan pembinaan kepemimpinan dan manajemen organisasi yang terstruktur agar seluruh pengurus memahami alur koordinasi dan tata kelola program kerja yang akuntabel.',
-      tujuan:
-        '1. Membangun sinergi dan solidaritas antardivisi kepengurusan.\n2. Memberikan pelatihan tata kelola administrasi dan penganggaran kegiatan.\n3. Menyusun roadmap pelaksanaan program kerja satu periode ke depan.',
-      tanggalKegiatan: '2026-12-05',
-      lokasi: 'Ruang Multimedia Gedung Tokong Nanas (GKU) & Zoom',
-      anggaran: 8500000,
-      status: 'Draft',
-      isPrioritas: false,
-      createdAt: new Date('2026-10-24T08:00:00.000Z'),
-      updatedAt: new Date('2026-10-24T08:00:00.000Z'),
-    },
-  ];
+  constructor(private readonly prisma: PrismaService) {}
 
-  private nextId = 3;
+  private parseStatusFilter(status?: string): PrismaProposalStatus | null | 'INVALID' {
+    if (!status || status.trim() === '' || status.trim().toUpperCase() === 'ALL') {
+      return null;
+    }
 
-  private normalize(value: string): string {
-    return value.trim().toLowerCase();
+    const normalized = status.trim().toLowerCase();
+    if (normalized === 'draft') {
+      return PrismaProposalStatus.Draft;
+    }
+    if (normalized === 'lengkap') {
+      return PrismaProposalStatus.Lengkap;
+    }
+    return 'INVALID';
   }
 
-  private assertNoDuplicate(
+  private parseBooleanFilter(value?: string): boolean | null | 'INVALID' {
+    if (value === undefined || value.trim() === '') {
+      return null;
+    }
+
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') {
+      return true;
+    }
+    if (normalized === 'false' || normalized === '0') {
+      return false;
+    }
+    return 'INVALID';
+  }
+
+  private async assertNoDuplicate(
     judulKegiatan: string,
     namaOrganisasi: string,
     excludeId?: number,
-  ): void {
-    const normalizedTitle = this.normalize(judulKegiatan);
-    const normalizedOrg = this.normalize(namaOrganisasi);
+  ): Promise<void> {
+    const trimmedTitle = judulKegiatan.trim();
+    const trimmedOrg = namaOrganisasi.trim();
 
-    const duplicate = this.proposals.find(
-      (item) =>
-        item.id !== excludeId &&
-        this.normalize(item.judulKegiatan) === normalizedTitle &&
-        this.normalize(item.namaOrganisasi) === normalizedOrg,
-    );
+    const duplicate = await this.prisma.proposal.findFirst({
+      where: {
+        ...(excludeId !== undefined ? { id: { not: excludeId } } : {}),
+        judulKegiatan: { equals: trimmedTitle, mode: 'insensitive' },
+        namaOrganisasi: { equals: trimmedOrg, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
 
     if (duplicate) {
       throw new ConflictException(
-        `Proposal dengan judul "${judulKegiatan.trim()}" untuk organisasi "${namaOrganisasi.trim()}" sudah terdaftar (ID #${duplicate.id})`,
+        `Proposal dengan judul "${trimmedTitle}" untuk organisasi "${trimmedOrg}" sudah terdaftar (ID #${duplicate.id})`,
       );
     }
   }
 
-  create(createProposalDto: CreateProposalDto): Proposal {
-    this.assertNoDuplicate(
+  async create(createProposalDto: CreateProposalDto): Promise<Proposal> {
+    await this.assertNoDuplicate(
       createProposalDto.judulKegiatan,
       createProposalDto.namaOrganisasi,
     );
 
-    const now = new Date();
-    const newProposal: Proposal = {
-      id: this.nextId++,
-      judulKegiatan: createProposalDto.judulKegiatan.trim(),
-      namaOrganisasi: createProposalDto.namaOrganisasi.trim(),
-      penanggungJawab: createProposalDto.penanggungJawab.trim(),
-      latarBelakang: createProposalDto.latarBelakang.trim(),
-      tujuan: createProposalDto.tujuan.trim(),
-      tanggalKegiatan: createProposalDto.tanggalKegiatan,
-      lokasi: createProposalDto.lokasi.trim(),
-      anggaran: createProposalDto.anggaran,
-      status: createProposalDto.status ?? 'Draft',
-      isPrioritas: createProposalDto.isPrioritas ?? false,
-      createdAt: now,
-      updatedAt: now,
-    };
+    const status: ProposalStatus = createProposalDto.status ?? 'Draft';
 
-    this.proposals.unshift(newProposal);
-    return newProposal;
+    return this.prisma.proposal.create({
+      data: {
+        judulKegiatan: createProposalDto.judulKegiatan.trim(),
+        namaOrganisasi: createProposalDto.namaOrganisasi.trim(),
+        penanggungJawab: createProposalDto.penanggungJawab.trim(),
+        latarBelakang: createProposalDto.latarBelakang.trim(),
+        tujuan: createProposalDto.tujuan.trim(),
+        tanggalKegiatan: createProposalDto.tanggalKegiatan,
+        lokasi: createProposalDto.lokasi.trim(),
+        anggaran: createProposalDto.anggaran,
+        status,
+        isPrioritas: createProposalDto.isPrioritas ?? false,
+      },
+    });
   }
 
-  findAll(status?: string, search?: string): Proposal[] {
-    let result = [...this.proposals];
+  async findAll(status?: string, search?: string): Promise<Proposal[]> {
+    const parsedStatus = this.parseStatusFilter(status);
+    if (parsedStatus === 'INVALID') {
+      return [];
+    }
 
-    if (status && status.toUpperCase() !== 'ALL') {
-      const targetStatus = status.trim().toLowerCase();
-      result = result.filter(
-        (item) => item.status.toLowerCase() === targetStatus,
-      );
+    const where: Prisma.ProposalWhereInput = {};
+
+    if (parsedStatus) {
+      where.status = parsedStatus;
     }
 
     if (search && search.trim()) {
-      const keyword = search.trim().toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.judulKegiatan.toLowerCase().includes(keyword) ||
-          item.namaOrganisasi.toLowerCase().includes(keyword) ||
-          item.penanggungJawab.toLowerCase().includes(keyword),
-      );
+      const keyword = search.trim();
+      where.OR = [
+        { judulKegiatan: { contains: keyword, mode: 'insensitive' } },
+        { namaOrganisasi: { contains: keyword, mode: 'insensitive' } },
+        { penanggungJawab: { contains: keyword, mode: 'insensitive' } },
+      ];
     }
 
-    return result;
+    return this.prisma.proposal.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
   }
 
-  findOne(id: number): Proposal {
-    const proposal = this.proposals.find((item) => item.id === id);
+  async findOne(id: number): Promise<Proposal> {
+    const proposal = await this.prisma.proposal.findUnique({
+      where: { id },
+    });
+
     if (!proposal) {
       throw new NotFoundException(`Proposal dengan ID ${id} tidak ditemukan`);
     }
+
     return proposal;
   }
 
-  update(id: number, updateProposalDto: UpdateProposalDto): Proposal {
-    const existing = this.findOne(id);
+  async update(
+    id: number,
+    updateProposalDto: UpdateProposalDto,
+  ): Promise<Proposal> {
+    const existing = await this.findOne(id);
 
     const hasUpdatableField = Object.values(updateProposalDto).some(
       (value) => value !== undefined,
@@ -150,38 +169,112 @@ export class ProposalsService {
     const nextOrg =
       updateProposalDto.namaOrganisasi?.trim() ?? existing.namaOrganisasi;
 
-    this.assertNoDuplicate(nextTitle, nextOrg, id);
+    await this.assertNoDuplicate(nextTitle, nextOrg, id);
 
-    const updated: Proposal = {
-      id: existing.id,
-      judulKegiatan: nextTitle,
-      namaOrganisasi: nextOrg,
-      penanggungJawab:
-        updateProposalDto.penanggungJawab?.trim() ?? existing.penanggungJawab,
-      latarBelakang:
-        updateProposalDto.latarBelakang?.trim() ?? existing.latarBelakang,
-      tujuan: updateProposalDto.tujuan?.trim() ?? existing.tujuan,
-      tanggalKegiatan:
-        updateProposalDto.tanggalKegiatan ?? existing.tanggalKegiatan,
-      lokasi: updateProposalDto.lokasi?.trim() ?? existing.lokasi,
-      anggaran: updateProposalDto.anggaran ?? existing.anggaran,
-      status: updateProposalDto.status ?? existing.status,
-      isPrioritas: updateProposalDto.isPrioritas ?? existing.isPrioritas,
-      createdAt: existing.createdAt,
-      updatedAt: new Date(),
-    };
-
-    const index = this.proposals.findIndex((item) => item.id === id);
-    this.proposals[index] = updated;
-    return updated;
+    return this.prisma.proposal.update({
+      where: { id },
+      data: {
+        judulKegiatan: nextTitle,
+        namaOrganisasi: nextOrg,
+        penanggungJawab:
+          updateProposalDto.penanggungJawab?.trim() ?? existing.penanggungJawab,
+        latarBelakang:
+          updateProposalDto.latarBelakang?.trim() ?? existing.latarBelakang,
+        tujuan: updateProposalDto.tujuan?.trim() ?? existing.tujuan,
+        tanggalKegiatan:
+          updateProposalDto.tanggalKegiatan ?? existing.tanggalKegiatan,
+        lokasi: updateProposalDto.lokasi?.trim() ?? existing.lokasi,
+        anggaran: updateProposalDto.anggaran ?? existing.anggaran,
+        status: updateProposalDto.status ?? existing.status,
+        isPrioritas: updateProposalDto.isPrioritas ?? existing.isPrioritas,
+      },
+    });
   }
 
-  remove(id: number): { message: string; deleted: Proposal } {
-    const existing = this.findOne(id);
-    this.proposals = this.proposals.filter((item) => item.id !== id);
+  async remove(id: number): Promise<{ message: string; deleted: Proposal }> {
+    const existing = await this.findOne(id);
+    const deleted = await this.prisma.proposal.delete({
+      where: { id },
+    });
+
     return {
       message: `Proposal "${existing.judulKegiatan}" (ID #${id}) berhasil dihapus`,
-      deleted: existing,
+      deleted,
+    };
+  }
+
+  async getStats(status?: string, isPrioritas?: string): Promise<ProposalStats> {
+    const parsedStatus = this.parseStatusFilter(status);
+    const parsedPriority = this.parseBooleanFilter(isPrioritas);
+
+    if (parsedStatus === 'INVALID') {
+      throw new BadRequestException(
+        'Parameter status harus bernilai Draft, Lengkap, atau ALL',
+      );
+    }
+
+    if (parsedPriority === 'INVALID') {
+      throw new BadRequestException(
+        'Parameter isPrioritas harus bernilai true atau false',
+      );
+    }
+
+    const where: Prisma.ProposalWhereInput = {};
+    if (parsedStatus) {
+      where.status = parsedStatus;
+    }
+    if (parsedPriority !== null) {
+      where.isPrioritas = parsedPriority;
+    }
+
+    const [
+      totalProposals,
+      draftCount,
+      lengkapCount,
+      prioritasCount,
+      budgetAggregate,
+      groupedByOrg,
+    ] = await Promise.all([
+      this.prisma.proposal.count({ where }),
+      this.prisma.proposal.count({
+        where: { ...where, status: PrismaProposalStatus.Draft },
+      }),
+      this.prisma.proposal.count({
+        where: { ...where, status: PrismaProposalStatus.Lengkap },
+      }),
+      this.prisma.proposal.count({
+        where: { ...where, isPrioritas: true },
+      }),
+      this.prisma.proposal.aggregate({
+        where,
+        _sum: { anggaran: true },
+        _avg: { anggaran: true },
+        _max: { anggaran: true },
+        _min: { anggaran: true },
+      }),
+      this.prisma.proposal.groupBy({
+        by: ['namaOrganisasi'],
+        where,
+        _count: { _all: true },
+        _sum: { anggaran: true },
+        orderBy: { _count: { id: 'desc' } },
+      }),
+    ]);
+
+    return {
+      totalProposals,
+      draftCount,
+      lengkapCount,
+      prioritasCount,
+      totalAnggaran: budgetAggregate._sum.anggaran ?? 0,
+      rataRataAnggaran: Math.round(budgetAggregate._avg.anggaran ?? 0),
+      anggaranTertinggi: budgetAggregate._max.anggaran ?? 0,
+      anggaranTerendah: budgetAggregate._min.anggaran ?? 0,
+      byOrganisasi: groupedByOrg.map((item) => ({
+        namaOrganisasi: item.namaOrganisasi,
+        jumlahProposal: item._count._all,
+        totalAnggaran: item._sum.anggaran ?? 0,
+      })),
     };
   }
 }
