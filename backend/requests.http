@@ -1,14 +1,30 @@
 @baseUrl = http://localhost:3001
 
-### 1. GET All Proposals
+### 0. GET API Info (PostgreSQL + Prisma ORM)
+GET {{baseUrl}}/
+Accept: application/json
+
+### 1. GET All Proposals (dari PostgreSQL via Prisma)
 GET {{baseUrl}}/proposals
+Accept: application/json
+
+### 1b. GET Filtered Proposals (Prisma where: status + search)
+GET {{baseUrl}}/proposals?status=Lengkap&search=TechFest
+Accept: application/json
+
+### 1c. GET Proposal Statistics (Prisma count + aggregate + groupBy)
+GET {{baseUrl}}/proposals/stats
+Accept: application/json
+
+### 1d. GET Priority Proposal Statistics (Prisma where isPrioritas=true)
+GET {{baseUrl}}/proposals/stats?isPrioritas=true
 Accept: application/json
 
 ### 2. GET Single Proposal by ID (Valid)
 GET {{baseUrl}}/proposals/1
 Accept: application/json
 
-### 3. POST Create Proposal (Valid)
+### 3. POST Create Proposal (Valid — tersimpan permanen di PostgreSQL)
 POST {{baseUrl}}/proposals
 Content-Type: application/json
 
@@ -25,7 +41,7 @@ Content-Type: application/json
   "isPrioritas": true
 }
 
-### 4. PATCH Update Proposal (Valid)
+### 4. PATCH Update Proposal (Valid — ganti ID sesuai hasil POST)
 PATCH {{baseUrl}}/proposals/3
 Content-Type: application/json
 
@@ -35,7 +51,7 @@ Content-Type: application/json
   "lokasi": "Telkom Convention Hall & Auditorium Damar"
 }
 
-### 5. DELETE Proposal by ID (Valid)
+### 5. DELETE Proposal by ID (Valid — ganti ID sesuai hasil POST)
 DELETE {{baseUrl}}/proposals/3
 Accept: application/json
 
