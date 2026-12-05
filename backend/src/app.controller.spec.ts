@@ -19,7 +19,9 @@ describe('AppController', () => {
       const info = appController.getApiInfo();
       expect(info.name).toBe('ProkerFlow API');
       expect(info.status).toBe('running');
+      expect(info.storage).toBe('PostgreSQL + Prisma ORM');
       expect(info.endpoints.listProposals).toBe('GET /proposals');
+      expect(info.endpoints.proposalStats).toBe('GET /proposals/stats');
     });
   });
 });
