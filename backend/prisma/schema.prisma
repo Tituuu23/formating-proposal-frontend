@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProposalStatus {
+  Draft
+  Lengkap
+}
+
+model Proposal {
+  id              Int            @id @default(autoincrement())
+  judulKegiatan   String         @map("judul_kegiatan") @db.VarChar(255)
+  namaOrganisasi  String         @map("nama_organisasi") @db.VarChar(255)
+  penanggungJawab String         @map("penanggung_jawab") @db.VarChar(255)
+  latarBelakang   String         @map("latar_belakang") @db.Text
+  tujuan          String         @db.Text
+  tanggalKegiatan String         @map("tanggal_kegiatan") @db.VarChar(20)
+  lokasi          String         @db.VarChar(255)
+  anggaran        Float
+  status          ProposalStatus @default(Draft)
+  isPrioritas     Boolean        @default(false) @map("is_prioritas")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([isPrioritas])
+  @@map("proposals")
+}
