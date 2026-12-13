@@ -5,7 +5,11 @@ export interface ApiInfoResponse {
   description: string;
   status: string;
   storage: string;
+  security: string[];
   endpoints: {
+    register: string;
+    login: string;
+    profile: string;
     listProposals: string;
     proposalStats: string;
     getProposalById: string;
@@ -21,16 +25,25 @@ export class AppService {
     return {
       name: 'ProkerFlow API',
       description:
-        'NestJS MVC REST API untuk pengelolaan proposal program kerja himpunan mahasiswa Telkom University dengan PostgreSQL dan Prisma ORM',
+        'NestJS MVC REST API untuk pengelolaan proposal program kerja himpunan mahasiswa Telkom University dengan PostgreSQL, Prisma ORM, JWT Auth, Helmet, dan Rate Limiting',
       status: 'running',
       storage: 'PostgreSQL + Prisma ORM',
+      security: [
+        'bcrypt password hashing (cost 12)',
+        'JWT Bearer Auth Guard',
+        'Helmet HTTP security headers',
+        'Throttler login rate limiting (5 req/min)',
+      ],
       endpoints: {
-        listProposals: 'GET /proposals',
-        proposalStats: 'GET /proposals/stats',
-        getProposalById: 'GET /proposals/:id',
-        createProposal: 'POST /proposals',
-        updateProposal: 'PATCH /proposals/:id',
-        deleteProposal: 'DELETE /proposals/:id',
+        register: 'POST /auth/register',
+        login: 'POST /auth/login',
+        profile: 'GET /auth/me (Bearer JWT)',
+        listProposals: 'GET /proposals (Bearer JWT)',
+        proposalStats: 'GET /proposals/stats (Bearer JWT)',
+        getProposalById: 'GET /proposals/:id (Bearer JWT)',
+        createProposal: 'POST /proposals (Bearer JWT)',
+        updateProposal: 'PATCH /proposals/:id (Bearer JWT)',
+        deleteProposal: 'DELETE /proposals/:id (Bearer JWT)',
       },
     };
   }

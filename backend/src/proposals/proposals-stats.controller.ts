@@ -1,7 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { ProposalsService } from './proposals.service.js';
 
 @Controller('proposals')
+@UseGuards(JwtAuthGuard)
 export class ProposalsStatsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 

@@ -10,12 +10,15 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ProposalsService } from './proposals.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CreateProposalDto } from './dto/create-proposal.dto.js';
 import { UpdateProposalDto } from './dto/update-proposal.dto.js';
+import { ProposalsService } from './proposals.service.js';
 
 @Controller('proposals')
+@UseGuards(JwtAuthGuard)
 export class ProposalsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 
