@@ -1,6 +1,6 @@
 # ProkerFlow (FormatingProposal)
 
-Aplikasi fullstack pengelolaan dan pemformatan proposal program kerja organisasi mahasiswa Telkom University. Dibangun dengan **React + Vite** pada sisi frontend dan **NestJS (struktur MVC) + PostgreSQL + Prisma ORM** pada sisi backend sehingga seluruh data proposal tersimpan secara permanen di basis data relasional.
+Aplikasi fullstack pengelolaan dan pemformatan proposal program kerja organisasi mahasiswa Telkom University. Dibangun dengan **React + Vite** pada sisi frontend dan **NestJS (struktur MVC) + PostgreSQL + Prisma ORM + JWT Auth & Keamanan Dasar** pada sisi backend.
 
 ## Struktur Proyek
 
@@ -8,19 +8,26 @@ Aplikasi fullstack pengelolaan dan pemformatan proposal program kerja organisasi
 FormatingProposal/
 ├── frontend/                              # Frontend React + Vite
 │   ├── src/
-│   │   ├── components/                    # AppHeader, SummaryCards, ProposalForm, ProposalList, ProposalCard, ProposalPreview
-│   │   └── services/proposalsApi.js       # Client REST API ke backend NestJS
+│   │   ├── components/                    # AppHeader, AuthPanel, SummaryCards, ProposalForm, ProposalList, ProposalCard, ProposalPreview
+│   │   └── services/proposalsApi.js       # Client REST API (otomatis lampirkan Authorization: Bearer <token>)
 │   ├── index.html
 │   └── package.json
-├── backend/                               # Backend NestJS (MVC + Prisma ORM)
+├── backend/                               # Backend NestJS (MVC + Prisma ORM + JWT Security)
 │   ├── prisma/
-│   │   ├── schema.prisma                  # Model Prisma Proposal & enum ProposalStatus
-│   │   ├── migrations/                    # Riwayat migrasi SQL PostgreSQL (init_proposals)
-│   │   └── seed.ts                        # Seed awal 2 proposal contoh (idempotent)
+│   │   ├── schema.prisma                  # Model Prisma User (users) & Proposal (proposals)
+│   │   ├── migrations/                    # Riwayat migrasi SQL PostgreSQL (init_proposals, add_users_auth)
+│   │   └── seed.ts                        # Seed akun demo ter-hash bcrypt & 2 proposal awal (idempotent)
 │   ├── src/
-│   │   ├── main.ts                        # dotenv + Global ValidationPipe + CORS (port 3001)
-│   │   ├── app.module.ts                  # Import PrismaModule & ProposalsModule
-│   │   ├── app.controller.ts              # GET / (info API & daftar endpoint)
+│   │   ├── main.ts                        # dotenv + Helmet + CORS allowlist + Global ValidationPipe (port 3001)
+│   │   ├── app.module.ts                  # ThrottlerModule + ThrottlerGuard + PrismaModule + AuthModule + ProposalsModule
+│   │   ├── app.controller.ts              # GET / (info API, security metadata, & daftar endpoint)
+│   │   ├── auth/
+│   │   │   ├── dto/register.dto.ts        # Validasi registrasi (password 8-72 karakter)
+│   │   │   ├── dto/login.dto.ts           # Validasi login
+│   │   │   ├── auth.service.ts            # bcrypt hashing (cost 12) + penerbitan JWT
+│   │   │   ├── auth.controller.ts         # POST /auth/register, POST /auth/login (@Throttle 5/min), GET /auth/me
+│   │   │   ├── jwt-auth.guard.ts          # Guard verifikasi header Authorization: Bearer <token> (401 jika gagal)
+│   │   │   └── auth.module.ts             # Konfigurasi JwtModule berbasis JWT_SECRET dari env
 │   │   ├── prisma/
 │   │   │   ├── prisma.module.ts           # @Global() module penyedia PrismaService
 │   │   │   └── prisma.service.ts          # PrismaClient provider (OnModuleInit / OnModuleDestroy)
@@ -28,18 +35,32 @@ FormatingProposal/
 │   │       ├── entities/proposal.entity.ts
 │   │       ├── dto/create-proposal.dto.ts
 │   │       ├── dto/update-proposal.dto.ts
-│   │       ├── proposals.controller.ts    # Controller CRUD (tidak diubah sejak Pekan 9)
-│   │       ├── proposals-stats.controller.ts # Endpoint statistik GET /proposals/stats
-│   │       ├── proposals.service.ts       # Implementasi CRUD & query lanjutan via PrismaService
+│   │       ├── proposals.controller.ts    # CRUD proposals (dilindungi @UseGuards(JwtAuthGuard))
+│   │       ├── proposals-stats.controller.ts # GET /proposals/stats (dilindungi @UseGuards(JwtAuthGuard))
+│   │       ├── proposals.service.ts       # CRUD & query lanjutan via PrismaService
 │   │       └── proposals.module.ts
-│   ├── .env.example                       # Contoh konfigurasi DATABASE_URL & PORT
+│   ├── .env.example                       # Template DATABASE_URL, PORT, JWT_SECRET, JWT_EXPIRES_IN, CORS_ORIGIN
 │   └── requests.http                      # Koleksi uji REST Client (VS Code)
-└── docs/screenshots/                      # Bukti pengujian Bab 9 & Bab 10 (Desktop & Mobile)
+└── docs/
+    ├── PEKAN11_SECURITY_NOTES.md          # Penjelasan singkat (<= 1 halaman) JWT Auth & mitigasi SQLi/XSS/CSRF
+    └── screenshots/                       # Bukti pengujian Bab 9, Bab 10, & Pekan 11
 ```
 
-## Model Prisma (`Proposal`) & Skema PostgreSQL
+## Model Prisma (`User` & `Proposal`)
 
-Model utama didefinisikan di `backend/prisma/schema.prisma` dan dipetakan ke tabel `public.proposals` pada basis data PostgreSQL `prokerflow_db` dengan enum `ProposalStatus` (`Draft` | `Lengkap`):
+### 1. Model `User` (`public.users`)
+
+| Field Prisma | Kolom PostgreSQL | Tipe Prisma / SQL | Keterangan |
+| --- | --- | --- | --- |
+| `id` | `id` | `Int` / `SERIAL PK` | Auto-increment PostgreSQL |
+| `name` | `name` | `String` / `VARCHAR(120)` | Nama lengkap pengguna |
+| `email` | `email` | `String @unique` / `VARCHAR(180)` | Email unik (lowercase) |
+| `organization` | `organization` | `String` / `VARCHAR(150)` | Nama himpunan / organisasi |
+| `passwordHash` | `password_hash` | `String` / `VARCHAR(255)` | Hash `bcrypt` cost 12 (`$2b$12$...`), tidak pernah plaintext |
+| `createdAt` | `created_at` | `DateTime` / `TIMESTAMP(3)` | Otomatis `@default(now())` |
+| `updatedAt` | `updated_at` | `DateTime` / `TIMESTAMP(3)` | Otomatis `@updatedAt` |
+
+### 2. Model `Proposal` (`public.proposals`)
 
 | Field Prisma | Kolom PostgreSQL | Tipe Prisma / SQL | Validasi (`class-validator`) |
 | --- | --- | --- | --- |
@@ -61,21 +82,31 @@ Model utama didefinisikan di `backend/prisma/schema.prisma` dan dipetakan ke tab
 
 Base URL default: `http://localhost:3001`
 
-| Method | Endpoint | Deskripsi |
-| --- | --- | --- |
-| `GET` | `/` | Menampilkan status API, storage (`PostgreSQL + Prisma ORM`), & daftar endpoint |
-| `GET` | `/proposals` | Mengambil seluruh daftar proposal dari PostgreSQL (mendukung Prisma `where` filter `?status=` dan `?search=`) |
-| `GET` | `/proposals/stats` | Query lanjutan Prisma (`count`, `aggregate`, `groupBy`) untuk statistik proposal & anggaran (mendukung `?status=` dan `?isPrioritas=true\|false`) |
-| `GET` | `/proposals/:id` | Mengambil detail satu proposal berdasarkan ID |
-| `POST` | `/proposals` | Menambahkan proposal baru ke PostgreSQL (validasi DTO via global `ValidationPipe`) |
-| `PATCH` | `/proposals/:id` | Memperbarui sebagian/seluruh field proposal di PostgreSQL |
-| `DELETE` | `/proposals/:id` | Menghapus proposal berdasarkan ID dari PostgreSQL |
+| Method | Endpoint | Akses | Deskripsi |
+| --- | --- | --- | --- |
+| `GET` | `/` | Publik | Menampilkan status API, storage, fitur keamanan, & daftar endpoint |
+| `POST` | `/auth/register` | Publik (`@Throttle` 10/min) | Registrasi pengguna baru (hash password dengan `bcrypt` cost 12) + terbitkan JWT |
+| `POST` | `/auth/login` | Publik (`@Throttle` 5/min) | Autentikasi pengguna via `bcrypt.compare` + terbitkan `accessToken` JWT |
+| `GET` | `/auth/me` | **Privat (`Bearer JWT`)** | Mengambil profil pengguna yang sedang terautentikasi |
+| `GET` | `/proposals` | **Privat (`Bearer JWT`)** | Mengambil daftar proposal dari PostgreSQL (`?status=` dan `?search=`) |
+| `GET` | `/proposals/stats` | **Privat (`Bearer JWT`)** | Statistik Prisma (`count`, `aggregate`, `groupBy`, filter `?status=` & `?isPrioritas=`) |
+| `GET` | `/proposals/:id` | **Privat (`Bearer JWT`)** | Mengambil detail satu proposal berdasarkan ID |
+| `POST` | `/proposals` | **Privat (`Bearer JWT`)** | Menambahkan proposal baru ke PostgreSQL |
+| `PATCH` | `/proposals/:id` | **Privat (`Bearer JWT`)** | Memperbarui sebagian/seluruh field proposal |
+| `DELETE` | `/proposals/:id` | **Privat (`Bearer JWT`)** | Menghapus proposal berdasarkan ID |
 
-### Penanganan Error (Built-in NestJS Exceptions)
+## Ringkasan Keamanan Dasar & Mitigasi Ancaman
 
-- **`400 BadRequestException`**: Validasi `class-validator` gagal pada `ValidationPipe` global, parameter ID bukan angka (`ParseIntPipe`), payload `PATCH` kosong, atau parameter filter stats tidak valid.
-- **`404 NotFoundException`**: Proposal dengan `id` yang diminta tidak ditemukan pada `GET`, `PATCH`, atau `DELETE`.
-- **`409 ConflictException`**: Proposal dengan `judulKegiatan` dan `namaOrganisasi` yang sama sudah terdaftar di PostgreSQL.
+Penjelasan lengkap (<= 1 halaman) tersedia di [docs/PEKAN11_SECURITY_NOTES.md](docs/PEKAN11_SECURITY_NOTES.md):
+
+- **Password Hashing (`bcrypt`)**: Password di-hash menggunakan `bcrypt` (cost 12) di `backend/src/auth/auth.service.ts` sebelum disimpan ke kolom `users.password_hash`.
+- **JWT Auth & Guard**: Token diterbitkan lewat `@nestjs/jwt` dengan `JWT_SECRET` dari `.env`; setiap endpoint privat dilindungi `JwtAuthGuard` yang menolak request tanpa/dengan token tidak valid (`401 Unauthorized`).
+- **Security Headers (`helmet`)**: Aktif global di `backend/src/main.ts` (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, menghapus `X-Powered-By`).
+- **Rate Limiting (`@nestjs/throttler`)**: Endpoint `POST /auth/login` dibatasi maksimal 5 percobaan per 60 detik per IP (`429 Too Many Requests`).
+- **Mitigasi SQL Injection, XSS, & CSRF**:
+  - **SQL Injection**: Seluruh query database memakai *parameterized queries* melalui Prisma Client tanpa konkatenasi SQL mentah.
+  - **XSS**: React melakukan *auto-escaping* JSX (tanpa `dangerouslySetInnerHTML`), diperkuat oleh Helmet CSP/`nosniff` dan `ValidationPipe` global.
+  - **CSRF**: Menggunakan header eksplisit `Authorization: Bearer <token>` (bukan ambient cookie) dan CORS allowlist (`CORS_ORIGIN`).
 
 ## Cara Menjalankan
 
@@ -85,19 +116,19 @@ Base URL default: `http://localhost:3001`
    ```sql
    CREATE DATABASE prokerflow_db;
    ```
-2. Salin `backend/.env.example` menjadi `backend/.env` dan sesuaikan variabel `DATABASE_URL` serta `PORT`.
+2. Salin `backend/.env.example` menjadi `backend/.env`, lalu isi `DATABASE_URL` dan `JWT_SECRET` (acak minimal 32 karakter).
 
 ### 2. Migrasi Prisma, Seed Awal, & Jalankan Backend NestJS
 
 ```bash
 cd backend
 npm install
-npx prisma migrate dev --name init_proposals
+npx prisma migrate dev
 npm run prisma:seed
 npm run start:dev
 ```
 
-Backend berjalan di `http://localhost:3001`. Koleksi request REST Client tersedia di `backend/requests.http`.
+Akun demo lokal hasil seed: `admin@prokerflow.telkom.ac.id` / `ProkerFlow2026!` (atau daftar akun baru lewat form Registrasi).
 
 ### 3. Jalankan Frontend React
 
@@ -107,7 +138,7 @@ npm install
 npm run dev
 ```
 
-Frontend berjalan di `http://localhost:5173` dan otomatis terhubung ke `http://localhost:3001` (dapat diubah via `VITE_API_URL`, lihat `frontend/.env.example`).
+Frontend berjalan di `http://localhost:5173` dan otomatis terhubung ke `http://localhost:3001`.
 
 ### 4. Menjalankan Pengujian Otomatis
 
@@ -115,13 +146,36 @@ Frontend berjalan di `http://localhost:5173` dan otomatis terhubung ke `http://l
 cd backend
 npm run build     # Kompilasi TypeScript NestJS
 npm run lint      # Oxlint type-aware check
-npm test          # Unit test Service & Controller (Vitest)
-npm run test:e2e  # E2E HTTP CRUD, Stats & Persistensi Restart PostgreSQL
+npm test          # 16 unit tests (AuthService, JwtAuthGuard, ProposalsService, Controllers)
+npm run test:e2e  # 6 E2E tests (JWT Auth, 401, bcrypt DB, Helmet, 429 rate limit, CRUD restart persistence)
 ```
 
 ## Dokumentasi Screenshot Pengujian
 
-### A. Bab 10 — Integrasi PostgreSQL, Prisma ORM, Persistensi & Tampilan Desktop/Mobile
+### A. Pekan 11 — JWT Auth + Keamanan Dasar
+
+1. **Response Login (`POST /auth/login`) berisi `accessToken`**
+   ![Pekan 11 Login Response](docs/screenshots/18-pekan11-login-response.png)
+
+2. **Header `Authorization: Bearer ...` pada Request ke Endpoint Privat (Network Browser)**
+   ![Pekan 11 Network Authorization Bearer](docs/screenshots/19-pekan11-network-bearer-header.png)
+
+3. **Response `401 Unauthorized` Saat Mengakses Endpoint Privat Tanpa Token / Token Tidak Valid**
+   ![Pekan 11 Unauthorized 401](docs/screenshots/20-pekan11-unauthorized-401.png)
+
+4. **Isi Tabel PostgreSQL `users` (Password Ter-Hash `bcrypt` `$2b$12$...`, Bukan Plaintext)**
+   ![Pekan 11 Users Table bcrypt](docs/screenshots/21-pekan11-users-table-bcrypt.png)
+
+5. **Security Header `helmet` Aktif & Rate Limiting Mengembalikan `429 Too Many Requests`**
+   ![Pekan 11 Helmet & Rate Limit 429](docs/screenshots/22-pekan11-helmet-and-ratelimit-429.png)
+
+6. **Tampilan Halaman Login / Register Frontend (JWT Bearer Protected)**
+   ![Pekan 11 Frontend Login](docs/screenshots/23-pekan11-frontend-auth-login.png)
+
+7. **Tampilan Dashboard Terautentikasi (User Aktif + Data Proposal PostgreSQL)**
+   ![Pekan 11 Frontend Authenticated Dashboard](docs/screenshots/24-pekan11-frontend-authenticated-dashboard.png)
+
+### B. Bab 10 — Integrasi PostgreSQL, Prisma ORM, Persistensi & Tampilan Desktop/Mobile
 
 1. **Migrasi Prisma (`npx prisma migrate dev`) & Struktur Tabel PostgreSQL (`prokerflow_db`)**
    ![Bab 10 Prisma Migration & PostgreSQL](docs/screenshots/13-bab10-prisma-migration-db.png)
@@ -129,51 +183,15 @@ npm run test:e2e  # E2E HTTP CRUD, Stats & Persistensi Restart PostgreSQL
 2. **Uji CRUD & Persistensi Data Permanen Setelah Restart Server NestJS**
    ![Bab 10 CRUD & Restart Persistence](docs/screenshots/14-bab10-crud-restart-persistence.png)
 
-3. **Endpoint Query Lanjutan Prisma (`GET /proposals/stats` dengan `count`/`aggregate`/`groupBy` & Filter `where`)**
+3. **Endpoint Query Lanjutan Prisma (`GET /proposals/stats` & Filter `where`)**
    ![Bab 10 Advanced Query Stats & Filter](docs/screenshots/15-bab10-advanced-query-stats.png)
 
-4. **Tampilan Fullstack Desktop (`1440px`) — Data Termuat dari PostgreSQL**
+4. **Tampilan Fullstack Desktop (`1440px`)**
    ![Bab 10 Frontend Desktop](docs/screenshots/16-bab10-frontend-desktop.png)
 
-5. **Tampilan Fullstack Mobile (`390px`) — Responsif & Terhubung PostgreSQL**
+5. **Tampilan Fullstack Mobile (`390px`)**
    ![Bab 10 Frontend Mobile](docs/screenshots/17-bab10-frontend-mobile.png)
 
-### B. Bab 9 — Pengujian REST Client per Method & Skenario Error
+### C. Bab 9 — Pengujian REST Client & Integrasi Fullstack Awal
 
-1. **GET `/proposals` (200 OK)**
-   ![GET All Proposals](docs/screenshots/01-rest-get-all.png)
-
-2. **GET `/proposals/1` (200 OK)**
-   ![GET Proposal by ID](docs/screenshots/02-rest-get-one.png)
-
-3. **POST `/proposals` (201 Created)**
-   ![POST Create Proposal](docs/screenshots/03-rest-post-create.png)
-
-4. **PATCH `/proposals/3` (200 OK)**
-   ![PATCH Update Proposal](docs/screenshots/04-rest-patch-update.png)
-
-5. **DELETE `/proposals/3` (200 OK)**
-   ![DELETE Proposal](docs/screenshots/05-rest-delete.png)
-
-6. **Error 400 Bad Request (`ValidationPipe` Global)**
-   ![Error 400 ValidationPipe](docs/screenshots/06-rest-error-validation-400.png)
-
-7. **Error 404 `NotFoundException`**
-   ![Error 404 NotFoundException](docs/screenshots/07-rest-error-notfound-404.png)
-
-8. **Error 409 `ConflictException` (Data Duplikat)**
-   ![Error 409 ConflictException](docs/screenshots/08-rest-error-conflict-409.png)
-
-### C. Integrasi Fullstack CRUD (Create, Update, Delete)
-
-1. **Tampilan Awal (Fetch `GET /proposals` dari Backend)**
-   ![Frontend Initial Load](docs/screenshots/09-fe-initial-load.png)
-
-2. **Alur Tambah Data (`POST /proposals`)**
-   ![Frontend Create Proposal](docs/screenshots/10-fe-create-proposal.png)
-
-3. **Alur Ubah Data (`PATCH /proposals/:id`)**
-   ![Frontend Update Proposal](docs/screenshots/11-fe-edit-proposal.png)
-
-4. **Alur Hapus Data (`DELETE /proposals/:id`)**
-   ![Frontend Delete Proposal](docs/screenshots/12-fe-delete-proposal.png)
+- Bukti lengkap Bab 9 tersimpan di `docs/screenshots/01-rest-get-all.png` hingga `docs/screenshots/12-fe-delete-proposal.png`.

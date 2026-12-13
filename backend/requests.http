@@ -1,32 +1,70 @@
 @baseUrl = http://localhost:3001
 
-### 0. GET API Info (PostgreSQL + Prisma ORM)
+### 0. GET API Info (Publik — cek Helmet Security Headers)
 GET {{baseUrl}}/
 Accept: application/json
 
-### 1. GET All Proposals (dari PostgreSQL via Prisma)
+### 1. ERROR TEST — 401 Unauthorized (Akses endpoint privat tanpa token)
 GET {{baseUrl}}/proposals
 Accept: application/json
 
-### 1b. GET Filtered Proposals (Prisma where: status + search)
+### 2. ERROR TEST — 401 Unauthorized (Token JWT tidak valid)
+GET {{baseUrl}}/proposals
+Accept: application/json
+Authorization: Bearer invalid.jwt.signature.token
+
+### 3. POST Register Akun Baru (Password di-hash bcrypt cost 12)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Nadia Aulia Rahman",
+  "email": "nadia@prokerflow.telkom.ac.id",
+  "password": "PasswordAman2026!",
+  "organization": "HMSE Telkom University"
+}
+
+### 4. POST Login (Mengembalikan accessToken JWT — rate limit 5 req/menit)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@prokerflow.telkom.ac.id",
+  "password": "ProkerFlow2026!"
+}
+
+@token = {{login.response.body.accessToken}}
+
+### 5. GET Profile User Terautentikasi (Bearer JWT)
+GET {{baseUrl}}/auth/me
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 6. GET All Proposals (Bearer JWT — dari PostgreSQL via Prisma)
+GET {{baseUrl}}/proposals
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 7. GET Filtered Proposals (Prisma where: status + search)
 GET {{baseUrl}}/proposals?status=Lengkap&search=TechFest
 Accept: application/json
+Authorization: Bearer {{token}}
 
-### 1c. GET Proposal Statistics (Prisma count + aggregate + groupBy)
+### 8. GET Proposal Statistics (Prisma count + aggregate + groupBy)
 GET {{baseUrl}}/proposals/stats
 Accept: application/json
+Authorization: Bearer {{token}}
 
-### 1d. GET Priority Proposal Statistics (Prisma where isPrioritas=true)
-GET {{baseUrl}}/proposals/stats?isPrioritas=true
-Accept: application/json
-
-### 2. GET Single Proposal by ID (Valid)
+### 9. GET Single Proposal by ID (Bearer JWT)
 GET {{baseUrl}}/proposals/1
 Accept: application/json
+Authorization: Bearer {{token}}
 
-### 3. POST Create Proposal (Valid — tersimpan permanen di PostgreSQL)
+### 10. POST Create Proposal (Bearer JWT — tersimpan permanen di PostgreSQL)
 POST {{baseUrl}}/proposals
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "judulKegiatan": "Telkom Informatics Olympiad & Tech Expo 2026",
@@ -41,9 +79,10 @@ Content-Type: application/json
   "isPrioritas": true
 }
 
-### 4. PATCH Update Proposal (Valid — ganti ID sesuai hasil POST)
+### 11. PATCH Update Proposal (Bearer JWT — ganti ID sesuai hasil POST)
 PATCH {{baseUrl}}/proposals/3
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "status": "Lengkap",
@@ -51,13 +90,15 @@ Content-Type: application/json
   "lokasi": "Telkom Convention Hall & Auditorium Damar"
 }
 
-### 5. DELETE Proposal by ID (Valid — ganti ID sesuai hasil POST)
+### 12. DELETE Proposal by ID (Bearer JWT — ganti ID sesuai hasil POST)
 DELETE {{baseUrl}}/proposals/3
 Accept: application/json
+Authorization: Bearer {{token}}
 
-### 6. ERROR TEST — 400 Bad Request (ValidationPipe gagal)
+### 13. ERROR TEST — 400 Bad Request (ValidationPipe gagal)
 POST {{baseUrl}}/proposals
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "judulKegiatan": "AI",
@@ -71,13 +112,15 @@ Content-Type: application/json
   "status": "Disetujui"
 }
 
-### 7. ERROR TEST — 404 NotFoundException (ID tidak ditemukan)
+### 14. ERROR TEST — 404 NotFoundException (ID tidak ditemukan)
 GET {{baseUrl}}/proposals/999
 Accept: application/json
+Authorization: Bearer {{token}}
 
-### 8. ERROR TEST — 409 ConflictException (Duplikat judul + organisasi)
+### 15. ERROR TEST — 409 ConflictException (Duplikat judul + organisasi)
 POST {{baseUrl}}/proposals
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "judulKegiatan": "TechFest Telkom 2026: AI & Robotics Exhibition",
