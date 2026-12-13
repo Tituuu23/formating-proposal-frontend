@@ -1,26 +1,25 @@
 import React from 'react';
-import { FileText, LayoutDashboard, PlusCircle, ListOrdered } from 'lucide-react';
+import {
+  FileText,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  PlusCircle,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 
-
-/**
- * AppHeader Component (PRD 7.1)
- * Menampilkan nama aplikasi, navigasi utama, dan identitas Telkom University.
- *
- * Props:
- * - appName: string (nama aplikasi)
- * - menuItems: Array<{ id: string, label: string, icon?: any }> (daftar menu navigasi)
- * - activeMenu: string (id menu yang aktif)
- * - onSelectMenu: function (callback saat menu diklik)
- */
 export default function AppHeader({
   appName = 'ProkerFlow',
   menuItems = [
     { id: 'dashboard', label: 'Dashboard' },
     { id: 'tambah', label: 'Buat Proposal' },
-    { id: 'daftar', label: 'Daftar Proposal' }
+    { id: 'daftar', label: 'Daftar Proposal' },
   ],
   activeMenu = 'dashboard',
-  onSelectMenu
+  onSelectMenu,
+  user = null,
+  onLogout,
 }) {
   const getIcon = (id) => {
     switch (id) {
@@ -53,25 +52,50 @@ export default function AppHeader({
           </div>
         </div>
 
-        <nav className="header-nav" aria-label="Navigasi Utama">
-          {menuItems.map((item) => {
-            const isActive = activeMenu === item.id;
-            return (
+        {user ? (
+          <div className="header-actions">
+            <nav className="header-nav" aria-label="Navigasi Utama">
+              {menuItems.map((item) => {
+                const isActive = activeMenu === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item-btn ${isActive ? 'active' : ''}`}
+                    onClick={() => onSelectMenu && onSelectMenu(item.id)}
+                  >
+                    {item.icon || getIcon(item.id)}
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span className="nav-count-badge">{item.badge}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="header-user-area">
+              <span className="user-pill" title={`${user.name} (${user.email})`}>
+                <User size={14} aria-hidden="true" />
+                <span>{user.name}</span>
+              </span>
               <button
-                key={item.id}
                 type="button"
-                className={`nav-item-btn ${isActive ? 'active' : ''}`}
-                onClick={() => onSelectMenu && onSelectMenu(item.id)}
+                className="btn btn-secondary btn-sm"
+                onClick={onLogout}
+                title="Keluar dan hapus token JWT dari browser"
               >
-                {item.icon || getIcon(item.id)}
-                <span>{item.label}</span>
-                {item.badge !== undefined && (
-                  <span className="nav-count-badge">{item.badge}</span>
-                )}
+                <LogOut size={14} aria-hidden="true" />
+                Keluar
               </button>
-            );
-          })}
-        </nav>
+            </div>
+          </div>
+        ) : (
+          <span className="security-pill">
+            <ShieldCheck size={14} aria-hidden="true" />
+            JWT Bearer Protected
+          </span>
+        )}
       </div>
     </header>
   );
