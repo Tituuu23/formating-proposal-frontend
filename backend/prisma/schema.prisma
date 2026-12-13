@@ -12,6 +12,18 @@ enum ProposalStatus {
   Lengkap
 }
 
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(120)
+  email        String   @unique @db.VarChar(180)
+  organization String   @default("HMSE Telkom University") @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
 model Proposal {
   id              Int            @id @default(autoincrement())
   judulKegiatan   String         @map("judul_kegiatan") @db.VarChar(255)

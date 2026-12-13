@@ -1,7 +1,18 @@
 import 'dotenv/config';
+import bcrypt from 'bcrypt';
 import { PrismaClient, ProposalStatus } from '@prisma/client';
 
 const prisma = new PrismaClient();
+const BCRYPT_ROUNDS = 12;
+
+const INITIAL_USERS = [
+  {
+    name: 'Dimas Rizky Ramadhan',
+    email: 'admin@prokerflow.telkom.ac.id',
+    organization: 'HIMA S1 Informatika Telkom University',
+    password: process.env.SEED_DEMO_PASSWORD || 'ProkerFlow2026!',
+  },
+];
 
 const INITIAL_PROPOSALS = [
   {
@@ -35,6 +46,25 @@ const INITIAL_PROPOSALS = [
 ];
 
 async function main() {
+  for (const user of INITIAL_USERS) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email: user.email.toLowerCase() },
+      select: { id: true },
+    });
+
+    if (!existingUser) {
+      const passwordHash = await bcrypt.hash(user.password, BCRYPT_ROUNDS);
+      await prisma.user.create({
+        data: {
+          name: user.name,
+          email: user.email.toLowerCase(),
+          organization: user.organization,
+          passwordHash,
+        },
+      });
+    }
+  }
+
   for (const proposal of INITIAL_PROPOSALS) {
     const existing = await prisma.proposal.findFirst({
       where: {
@@ -49,8 +79,13 @@ async function main() {
     }
   }
 
-  const total = await prisma.proposal.count();
-  console.log(`Seed selesai. Total proposal di PostgreSQL: ${total}`);
+  const [totalUsers, totalProposals] = await Promise.all([
+    prisma.user.count(),
+    prisma.proposal.count(),
+  ]);
+  console.log(
+    `Seed selesai. Total users: ${totalUsers}, total proposals: ${totalProposals}`,
+  );
 }
 
 main()
