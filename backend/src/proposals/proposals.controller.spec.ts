@@ -1,5 +1,7 @@
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { ProposalsController } from './proposals.controller.js';
 import { ProposalsService } from './proposals.service.js';
 
@@ -19,7 +21,11 @@ describe('ProposalsController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ProposalsController],
-      providers: [{ provide: ProposalsService, useValue: serviceMock }],
+      providers: [
+        { provide: ProposalsService, useValue: serviceMock },
+        JwtAuthGuard,
+        { provide: JwtService, useValue: { verifyAsync: vi.fn() } },
+      ],
     }).compile();
 
     controller = module.get<ProposalsController>(ProposalsController);

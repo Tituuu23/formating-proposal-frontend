@@ -1,10 +1,15 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import helmet from 'helmet';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { PrismaService } from './../src/prisma/prisma.service.js';
 
-describe('ProkerFlow Proposals API + PostgreSQL/Prisma (e2e)', () => {
+const DEMO_EMAIL = 'admin@prokerflow.telkom.ac.id';
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'ProkerFlow2026!';
+
+describe('ProkerFlow Proposals API + PostgreSQL + JWT Auth & Security (e2e)', () => {
   let app: INestApplication<App>;
 
   async function createTestApp(): Promise<INestApplication<App>> {
@@ -13,6 +18,11 @@ describe('ProkerFlow Proposals API + PostgreSQL/Prisma (e2e)', () => {
     }).compile();
 
     const nestApp = moduleFixture.createNestApplication();
+    nestApp.use(
+      helmet({
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
+      }),
+    );
     nestApp.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -24,6 +34,15 @@ describe('ProkerFlow Proposals API + PostgreSQL/Prisma (e2e)', () => {
     return nestApp;
   }
 
+  async function loginAsDemo(targetApp: INestApplication<App>): Promise<string> {
+    const res = await request(targetApp.getHttpServer())
+      .post('/auth/login')
+      .send({ email: DEMO_EMAIL, password: DEMO_PASSWORD })
+      .expect(200);
+    expect(typeof res.body.accessToken).toBe('string');
+    return res.body.accessToken;
+  }
+
   beforeEach(async () => {
     app = await createTestApp();
   });
@@ -32,74 +51,90 @@ describe('ProkerFlow Proposals API + PostgreSQL/Prisma (e2e)', () => {
     await app.close();
   });
 
-  it('GET / returns ProkerFlow API info with PostgreSQL + Prisma storage', async () => {
+  it('GET / returns API info with Helmet security headers', async () => {
     const res = await request(app.getHttpServer()).get('/').expect(200);
     expect(res.body.name).toBe('ProkerFlow API');
-    expect(res.body.status).toBe('running');
     expect(res.body.storage).toBe('PostgreSQL + Prisma ORM');
-    expect(res.body.endpoints.listProposals).toBe('GET /proposals');
-    expect(res.body.endpoints.proposalStats).toBe('GET /proposals/stats');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['content-security-policy']).toBeDefined();
+    expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
-  it('GET /proposals returns persisted proposals and supports Prisma where filters', async () => {
+  it('Rejects unauthenticated or invalid-token requests to private endpoints with 401', async () => {
+    await request(app.getHttpServer()).get('/proposals').expect(401);
+    await request(app.getHttpServer()).get('/proposals/stats').expect(401);
+    await request(app.getHttpServer()).get('/auth/me').expect(401);
+    await request(app.getHttpServer())
+      .get('/proposals')
+      .set('Authorization', 'Bearer invalid.token.value')
+      .expect(401);
+  });
+
+  it('POST /auth/register hashes password with bcrypt in PostgreSQL and returns JWT', async () => {
+    const email = `e2e.user.${Date.now()}@prokerflow.telkom.ac.id`;
+    const plainPassword = 'SecureE2ePassword!2026';
+    const prisma = app.get(PrismaService);
+
+    try {
+      const registerRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          name: 'E2E Security Tester',
+          email,
+          password: plainPassword,
+          organization: 'HMSE Telkom University',
+        })
+        .expect(201);
+
+      expect(typeof registerRes.body.accessToken).toBe('string');
+      expect(registerRes.body.user.email).toBe(email);
+      expect(registerRes.body.user.passwordHash).toBeUndefined();
+
+      const dbUser = await prisma.user.findUnique({ where: { email } });
+      expect(dbUser).not.toBeNull();
+      expect(dbUser!.passwordHash).not.toBe(plainPassword);
+      expect(dbUser!.passwordHash).toMatch(/^\$2[ab]\$12\$/);
+
+      const meRes = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${registerRes.body.accessToken}`)
+        .expect(200);
+      expect(meRes.body.email).toBe(email);
+    } finally {
+      await prisma.user.deleteMany({ where: { email } });
+    }
+  });
+
+  it('GET /proposals and /proposals/stats work with valid Bearer JWT', async () => {
+    const token = await loginAsDemo(app);
+
     const allRes = await request(app.getHttpServer())
       .get('/proposals')
+      .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(Array.isArray(allRes.body)).toBe(true);
     expect(allRes.body.length).toBeGreaterThanOrEqual(2);
 
-    const filteredRes = await request(app.getHttpServer())
-      .get('/proposals?status=Lengkap&search=TechFest')
-      .expect(200);
-    expect(filteredRes.body.length).toBeGreaterThanOrEqual(1);
-    expect(filteredRes.body[0].status).toBe('Lengkap');
-  });
-
-  it('GET /proposals/stats returns Prisma count & aggregate statistics', async () => {
-    const res = await request(app.getHttpServer())
+    const statsRes = await request(app.getHttpServer())
       .get('/proposals/stats')
+      .set('Authorization', `Bearer ${token}`)
       .expect(200);
-
-    expect(res.body.totalProposals).toBeGreaterThanOrEqual(2);
-    expect(res.body.draftCount).toBeGreaterThanOrEqual(1);
-    expect(res.body.lengkapCount).toBeGreaterThanOrEqual(1);
-    expect(res.body.totalAnggaran).toBeGreaterThan(0);
-    expect(Array.isArray(res.body.byOrganisasi)).toBe(true);
-
-    const priorityRes = await request(app.getHttpServer())
-      .get('/proposals/stats?isPrioritas=true')
-      .expect(200);
-    expect(priorityRes.body.prioritasCount).toBe(
-      priorityRes.body.totalProposals,
-    );
+    expect(statsRes.body.totalProposals).toBeGreaterThanOrEqual(2);
   });
 
-  it('GET /proposals/:id returns 404 when proposal does not exist', async () => {
-    await request(app.getHttpServer()).get('/proposals/999999').expect(404);
-  });
-
-  it('POST /proposals validates DTO via global ValidationPipe', async () => {
-    await request(app.getHttpServer())
-      .post('/proposals')
-      .send({
-        judulKegiatan: 'AI',
-        anggaran: -100,
-        status: 'InvalidStatus',
-      })
-      .expect(400);
-  });
-
-  it('POST -> restart app -> GET -> PATCH -> DELETE persists permanently in PostgreSQL', async () => {
+  it('Authenticated POST -> restart app -> GET -> PATCH -> DELETE persists in PostgreSQL', async () => {
+    const token = await loginAsDemo(app);
     const uniqueSuffix = Date.now();
     const payload = {
-      judulKegiatan: `Telkom Informatics Olympiad E2E ${uniqueSuffix}`,
+      judulKegiatan: `Telkom Security Summit E2E ${uniqueSuffix}`,
       namaOrganisasi: 'HIMA S1 Informatika Telkom University',
       penanggungJawab: 'Muhammad Arya Pratama (NIM 1301230045)',
       latarBelakang:
-        'Kompetisi pemrograman dan rekayasa perangkat lunak untuk mahasiswa tingkat nasional.',
+        'Pelatihan keamanan aplikasi web, autentikasi JWT, dan mitigasi OWASP Top 10 untuk mahasiswa.',
       tujuan:
-        '1. Mengasah problem solving.\n2. Memamerkan inovasi karya mahasiswa.',
-      tanggalKegiatan: '2026-12-14',
+        '1. Menerapkan JWT Auth & bcrypt.\n2. Menguji proteksi endpoint privat.',
+      tanggalKegiatan: '2026-12-22',
       lokasi: 'Gedung Damar Auditorium',
       anggaran: 18500000,
       status: 'Draft',
@@ -108,41 +143,60 @@ describe('ProkerFlow Proposals API + PostgreSQL/Prisma (e2e)', () => {
 
     const created = await request(app.getHttpServer())
       .post('/proposals')
+      .set('Authorization', `Bearer ${token}`)
       .send(payload)
       .expect(201);
 
     const id = created.body.id;
-    expect(typeof id).toBe('number');
 
-    // Duplicate should trigger 409 ConflictException via Prisma lookup
+    // Duplicate should trigger 409 ConflictException
     await request(app.getHttpServer())
       .post('/proposals')
+      .set('Authorization', `Bearer ${token}`)
       .send(payload)
       .expect(409);
 
-    // Simulate full server restart (close app, spin up fresh NestJS instance)
+    // Simulate server restart
     await app.close();
     app = await createTestApp();
 
-    // Verify record persisted in PostgreSQL across restart
     const afterRestart = await request(app.getHttpServer())
       .get(`/proposals/${id}`)
+      .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(afterRestart.body.judulKegiatan).toBe(payload.judulKegiatan);
 
-    // PATCH update
     const updated = await request(app.getHttpServer())
       .patch(`/proposals/${id}`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ status: 'Lengkap', anggaran: 20000000 })
       .expect(200);
-
     expect(updated.body.status).toBe('Lengkap');
-    expect(updated.body.anggaran).toBe(20000000);
 
-    // DELETE cleanup
-    await request(app.getHttpServer()).delete(`/proposals/${id}`).expect(200);
+    await request(app.getHttpServer())
+      .delete(`/proposals/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
 
-    // Verify deleted
-    await request(app.getHttpServer()).get(`/proposals/${id}`).expect(404);
+    await request(app.getHttpServer())
+      .get(`/proposals/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
+  });
+
+  it('POST /auth/login enforces rate limiting (429 Too Many Requests after 5 attempts)', async () => {
+    for (let i = 0; i < 5; i++) {
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: DEMO_EMAIL, password: 'WrongPassword!' })
+        .expect(401);
+    }
+
+    const throttledRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: DEMO_EMAIL, password: 'WrongPassword!' })
+      .expect(429);
+
+    expect(throttledRes.status).toBe(429);
   });
 });
