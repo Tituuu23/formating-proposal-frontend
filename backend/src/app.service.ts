@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { PrismaService } from './prisma/prisma.service.js';
 
 export interface ApiInfoResponse {
   name: string;
@@ -7,6 +8,7 @@ export interface ApiInfoResponse {
   storage: string;
   security: string[];
   endpoints: {
+    health: string;
     register: string;
     login: string;
     profile: string;
@@ -20,8 +22,17 @@ export interface ApiInfoResponse {
   };
 }
 
+export interface HealthCheckResponse {
+  status: 'ok';
+  database: 'connected';
+  environment: string;
+  timestamp: string;
+}
+
 @Injectable()
 export class AppService {
+  constructor(private readonly prisma: PrismaService) {}
+
   getApiInfo(): ApiInfoResponse {
     return {
       name: 'ProkerFlow API',
@@ -37,6 +48,7 @@ export class AppService {
         'AI output schema normalization & human-in-the-loop draft',
       ],
       endpoints: {
+        health: 'GET /health',
         register: 'POST /auth/register',
         login: 'POST /auth/login',
         profile: 'GET /auth/me (Bearer JWT)',
@@ -49,5 +61,23 @@ export class AppService {
         deleteProposal: 'DELETE /proposals/:id (Bearer JWT)',
       },
     };
+  }
+
+  async getHealth(): Promise<HealthCheckResponse> {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+      return {
+        status: 'ok',
+        database: 'connected',
+        environment: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString(),
+      };
+    } catch {
+      throw new ServiceUnavailableException({
+        status: 'error',
+        database: 'disconnected',
+        message: 'Koneksi database PostgreSQL tidak tersedia',
+      });
+    }
   }
 }

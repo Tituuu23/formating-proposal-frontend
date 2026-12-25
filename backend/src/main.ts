@@ -1,12 +1,17 @@
 import 'dotenv/config';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 
-function resolveAllowedOrigins(): string[] {
+export function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
+export function resolveAllowedOrigins(): string[] {
   const configured = process.env.CORS_ORIGIN?.split(',')
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean);
 
   if (configured && configured.length > 0) {
@@ -22,7 +27,11 @@ function resolveAllowedOrigins(): string[] {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const logger = new Logger('Bootstrap');
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Required behind Render/Railway/Vercel reverse proxies so req.ip & ThrottlerGuard track real client IPs
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -30,8 +39,23 @@ async function bootstrap() {
     }),
   );
 
+  const allowedOrigins = resolveAllowedOrigins();
   app.enableCors({
-    origin: resolveAllowedOrigins(),
+    origin: (origin, callback) => {
+      // Allow server-to-server, curl, and health checks without Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      const normalized = normalizeOrigin(origin);
+      if (allowedOrigins.includes(normalized)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS`));
+    },
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
   });
@@ -45,8 +69,11 @@ async function bootstrap() {
   );
 
   const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port);
-  console.log(`ProkerFlow NestJS API running on http://localhost:${port}`);
+  const host = process.env.HOST?.trim() || '0.0.0.0';
+  await app.listen(port, host);
+  logger.log(
+    `ProkerFlow NestJS API running on http://${host}:${port} (CORS origins: ${allowedOrigins.join(', ')})`,
+  );
 }
 
 await bootstrap();

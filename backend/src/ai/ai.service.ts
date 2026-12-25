@@ -131,7 +131,11 @@ export class AiService {
     };
 
     if (config.provider === 'openrouter') {
-      headers['HTTP-Referer'] = 'http://localhost:5173';
+      const appUrl =
+        process.env.APP_URL?.trim() ||
+        process.env.CORS_ORIGIN?.split(',')[0]?.trim() ||
+        'http://localhost:5173';
+      headers['HTTP-Referer'] = appUrl;
       headers['X-Title'] = 'ProkerFlow Proposal Assistant';
     }
 
