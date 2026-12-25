@@ -34,6 +34,23 @@
    - `APP_URL` = `https://<nama-project-anda>.vercel.app`
 4. Setelah status **Live**, buka `https://<nama-api-anda>.onrender.com/health` untuk memastikan `"database": "connected"`.
 
+#### A2. Opsi Deploy Backend di Vercel Serverless + Neon PostgreSQL
+Repository ini kini juga mendukung **Backend NestJS langsung di Vercel** melalui `backend/vercel.json`, `backend/api/index.js`, `backend/src/vercel.ts`, `backend/scripts/vercel-build.mjs`, dan `binaryTargets = ["native", "rhel-openssl-3.0.x"]` di `backend/prisma/schema.prisma`:
+1. Buat database PostgreSQL gratis di **Neon** (https://neon.tech) atau lewat tab **Vercel → Storage → Neon** dan salin `DATABASE_URL` (dengan `?sslmode=require`).
+2. Di project Vercel Backend (`https://formating-proposal-frontend-xo1w.vercel.app`), buka **Settings → General** lalu pastikan **Root Directory** = `backend` (Framework Preset: **Other**).
+3. Di **Settings → Environment Variables**, isi:
+   - `NODE_ENV` = `production`
+   - `DATABASE_URL` = *(connection string PostgreSQL Neon)*
+   - `JWT_SECRET` = *(string acak minimal 32 karakter)*
+   - `JWT_EXPIRES_IN` = `1h`
+   - `AI_PROVIDER` = `gemini`
+   - `AI_MODEL` = `gemini-2.5-flash`
+   - `AI_API_KEY` = *(API key Gemini Anda)*
+   - `CORS_ORIGIN` = `https://<url-frontend-vercel-anda>.vercel.app`
+   - `APP_URL` = `https://<url-frontend-vercel-anda>.vercel.app`
+4. Push commit terbaru ke GitHub → Vercel otomatis menjalankan `npm run build:vercel` (`prisma generate` → `prisma migrate deploy` → `nest build`) dan mengekspos seluruh route melalui `api/index.js`.
+5. Verifikasi `https://<url-backend-vercel-anda>.vercel.app/health` → `{"status":"ok","database":"connected"}`.
+
 #### B. Deploy Frontend di Vercel
 1. Masuk ke https://vercel.com/new → import repository `formating-proposal-frontend`.
 2. Atur **Root Directory:** `frontend` *(Framework Preset: Vite, otomatis membaca `frontend/vercel.json`)*.

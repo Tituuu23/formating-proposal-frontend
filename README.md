@@ -153,7 +153,8 @@ npm run test:e2e   # 7 E2E tests (Health, JWT Auth, 401, bcrypt DB, Helmet, 429,
 
 ### 5. Deployment Production (Pekan 14)
 
-Proyek sudah dilengkapi manifest production:
+Proyek sudah dilengkapi manifest production untuk **Vercel** maupun **Render/Docker**:
+- **Backend Serverless (Vercel + Neon PostgreSQL):** `backend/vercel.json`, `backend/api/index.js`, `backend/src/vercel.ts`, `backend/scripts/vercel-build.mjs` (`Root Directory: backend`, otomatis `prisma generate` + `prisma migrate deploy` + `nest build`)
 - **Backend + Managed PostgreSQL (Render Blueprint):** `render.yaml` (`buildCommand: npm ci && npm run build:prod`, `startCommand: npm run start:deploy`, `healthCheckPath: /health`)
 - **Docker Production (Railway/Render/Fly):** `backend/Dockerfile`
 - **Frontend SPA (Vercel / Netlify):** `frontend/vercel.json` & `frontend/netlify.toml` (set Root Directory ke `frontend` dan env `VITE_API_URL`)
