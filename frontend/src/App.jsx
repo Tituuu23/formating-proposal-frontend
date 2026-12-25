@@ -355,6 +355,7 @@ export default function App() {
                     onSubmitProposal={handleSubmitProposal}
                     editingProposal={editingProposal}
                     onCancelEdit={handleCancelEdit}
+                    onUnauthorized={handleUnauthorized}
                   />
                 </div>
               </section>

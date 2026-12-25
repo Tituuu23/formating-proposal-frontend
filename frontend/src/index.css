@@ -1284,3 +1284,106 @@ input[type='checkbox']:focus-visible {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
 }
+
+/* AI Draft Assistant (Pekan 13 — Human-in-the-Loop) */
+.ai-assistant-box {
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--telkom-red);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.ai-assistant-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+
+.ai-assistant-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--text-main);
+}
+
+.ai-hitl-pill {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid #F3D9A4;
+}
+
+.ai-assistant-desc {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.65rem;
+  line-height: 1.5;
+}
+
+.ai-char-counter {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.ai-assistant-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.ai-hitl-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.ai-hitl-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid #B7DFC8;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.ai-hitl-banner code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.ai-warning-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid #F3D9A4;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.ai-warning-box.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #F5C6C2;
+}

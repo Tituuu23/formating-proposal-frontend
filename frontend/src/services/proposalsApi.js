@@ -158,3 +158,14 @@ export function updateProposal(id, payload) {
 export function deleteProposal(id) {
   return requestJson(`/proposals/${id}`, { method: 'DELETE' }, 'Gagal menghapus proposal');
 }
+
+export function generateAiProposalDraft(payload) {
+  return requestJson(
+    '/ai/proposal-draft',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    'Gagal menyusun draf proposal dengan AI'
+  );
+}

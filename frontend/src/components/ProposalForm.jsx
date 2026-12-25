@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PlusCircle, RotateCcw, FileText, AlertCircle, Save, X } from 'lucide-react';
+import AiDraftAssistant from './AiDraftAssistant';
 
 const EMPTY_FORM_STATE = {
   judulKegiatan: '',
@@ -34,6 +35,7 @@ export default function ProposalForm({
   onSubmitProposal,
   editingProposal = null,
   onCancelEdit,
+  onUnauthorized,
 }) {
   const isEditMode = Boolean(editingProposal);
   const [formData, setFormData] = useState(() => mapProposalToForm(editingProposal));
@@ -165,8 +167,28 @@ export default function ProposalForm({
     setSubmitFeedback(null);
   };
 
+  const handleApplyAiDraft = (result) => {
+    if (!result?.draft) return;
+    setFormData(mapProposalToForm(result.draft));
+    setErrors({});
+    setSubmitFeedback({
+      type: 'success',
+      message:
+        'Draf AI sudah diisikan ke formulir (belum disimpan ke database). Tinjau kolom di bawah lalu klik "Tambah Proposal" untuk menyimpan.',
+    });
+  };
+
   return (
     <form onSubmit={handleSubmit} className="form-grid" noValidate>
+      {!isEditMode && (
+        <AiDraftAssistant
+          defaultOrganization={formData.namaOrganisasi}
+          onApplyDraft={handleApplyAiDraft}
+          onUnauthorized={onUnauthorized}
+          disabled={isSubmitting}
+        />
+      )}
+
       {isEditMode && (
         <div className="edit-mode-banner" role="status">
           <span>
