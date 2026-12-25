@@ -20,7 +20,7 @@
 ## 2. Implementasi Keamanan Dasar Tambahan
 
 - **Security Headers dengan Helmet (`backend/src/main.ts`)**: Middleware `helmet()` dipasang secara global pada Express/NestJS untuk menyertakan header perlindungan HTTP (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security`) sekaligus menyembunyikan header `X-Powered-By`.
-- **Rate Limiting (`backend/src/app.module.ts` & `auth.controller.ts`)**: `ThrottlerModule` + `APP_GUARD` (`ThrottlerGuard`) membatasi permintaan global (`60 req / 60 detik`), sementara endpoint sensitif `POST /auth/login` dibatasi ketat melalui `@Throttle({ default: { limit: 5, ttl: 60_000 } })` (maksimal 5 percobaan per menit per IP; percobaan ke-6 langsung ditolak dengan **HTTP 429 Too Many Requests**) untuk meredam serangan *brute-force*.
+- **Rate Limiting (`backend/src/app.module.ts` & `auth.controller.ts`)**: `ThrottlerModule` + `APP_GUARD` (`ThrottlerGuard`) membatasi permintaan global (`60 req / 60 detik`), sementara endpoint sensitif `POST /auth/login` dibatasi ketat melalui `@Throttle({ default: { limit: 3, ttl: 60_000 } })` (maksimal 3 percobaan per menit per IP; percobaan ke-4 langsung ditolak dengan **HTTP 429 Too Many Requests**) untuk meredam serangan *brute-force*.
 - **Validasi Input Ketat (`backend/src/main.ts`)**: `ValidationPipe` global dengan `whitelist: true` dan `forbidNonWhitelisted: true` menolak properti tak dikenal dan memastikan tipe data DTO valid sebelum masuk ke service.
 
 ---
