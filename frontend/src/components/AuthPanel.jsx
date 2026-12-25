@@ -211,13 +211,14 @@ export default function AuthPanel({ onAuthenticated, initialNotice = null }) {
             </button>
           </form>
 
-          {!isRegister && (
-            <div className="auth-demo-hint">
-              <strong>Akun demo lokal:</strong>{' '}
-              <code>admin@prokerflow.telkom.ac.id</code> · password default seed{' '}
-              <code>ProkerFlow2026!</code>
-            </div>
-          )}
+          {!isRegister &&
+            (import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_HINT === 'true') && (
+              <div className="auth-demo-hint">
+                <strong>Akun demo lokal:</strong>{' '}
+                <code>admin@prokerflow.telkom.ac.id</code> · password default seed{' '}
+                <code>ProkerFlow2026!</code>
+              </div>
+            )}
         </div>
       </section>
     </div>

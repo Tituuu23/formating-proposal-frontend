@@ -1,4 +1,8 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:3001'
+)
+  .trim()
+  .replace(/\/+$/, '');
 const TOKEN_STORAGE_KEY = 'prokerflow_access_token';
 const USER_STORAGE_KEY = 'prokerflow_user';
 
