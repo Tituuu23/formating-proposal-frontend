@@ -10,6 +10,7 @@ export interface ApiInfoResponse {
     register: string;
     login: string;
     profile: string;
+    aiProposalDraft: string;
     listProposals: string;
     proposalStats: string;
     getProposalById: string;
@@ -25,19 +26,21 @@ export class AppService {
     return {
       name: 'ProkerFlow API',
       description:
-        'NestJS MVC REST API untuk pengelolaan proposal program kerja himpunan mahasiswa Telkom University dengan PostgreSQL, Prisma ORM, JWT Auth, Helmet, dan Rate Limiting',
+        'NestJS MVC REST API untuk pengelolaan proposal program kerja himpunan mahasiswa Telkom University dengan PostgreSQL, Prisma ORM, JWT Auth, Helmet, Rate Limiting, dan AI Draft Assistant',
       status: 'running',
       storage: 'PostgreSQL + Prisma ORM',
       security: [
         'bcrypt password hashing (cost 12)',
         'JWT Bearer Auth Guard',
         'Helmet HTTP security headers',
-        'Throttler login rate limiting (5 req/min)',
+        'Throttler login rate limiting (3 req/min)',
+        'AI output schema normalization & human-in-the-loop draft',
       ],
       endpoints: {
         register: 'POST /auth/register',
         login: 'POST /auth/login',
         profile: 'GET /auth/me (Bearer JWT)',
+        aiProposalDraft: 'POST /ai/proposal-draft (Bearer JWT)',
         listProposals: 'GET /proposals (Bearer JWT)',
         proposalStats: 'GET /proposals/stats (Bearer JWT)',
         getProposalById: 'GET /proposals/:id (Bearer JWT)',
