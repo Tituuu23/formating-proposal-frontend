@@ -145,11 +145,19 @@ Frontend berjalan di `http://localhost:5173` dan otomatis terhubung ke `http://l
 
 ```bash
 cd backend
-npm run build     # Kompilasi TypeScript NestJS
-npm run lint      # Oxlint type-aware check
-npm test          # 16 unit tests (AuthService, JwtAuthGuard, ProposalsService, Controllers)
-npm run test:e2e  # 6 E2E tests (JWT Auth, 401, bcrypt DB, Helmet, 429 rate limit, CRUD restart persistence)
+npm run build:prod # Generate Prisma Client + Kompilasi TypeScript NestJS
+npm run lint       # Oxlint type-aware check
+npm test           # 23 unit tests (App/Health, AI Normalizer & Service, Auth, Proposals)
+npm run test:e2e   # 7 E2E tests (Health, JWT Auth, 401, bcrypt DB, Helmet, 429, AI guard/injection, persistence)
 ```
+
+### 5. Deployment Production (Pekan 14)
+
+Proyek sudah dilengkapi manifest production:
+- **Backend + Managed PostgreSQL (Render Blueprint):** `render.yaml` (`buildCommand: npm ci && npm run build:prod`, `startCommand: npm run start:deploy`, `healthCheckPath: /health`)
+- **Docker Production (Railway/Render/Fly):** `backend/Dockerfile`
+- **Frontend SPA (Vercel / Netlify):** `frontend/vercel.json` & `frontend/netlify.toml` (set Root Directory ke `frontend` dan env `VITE_API_URL`)
+- **Laporan Audit Konfigurasi, Migrasi Production, CORS, & Panduan Deploy:** [docs/PEKAN14_DEPLOYMENT_REPORT_AND_GUIDE.md](docs/PEKAN14_DEPLOYMENT_REPORT_AND_GUIDE.md)
 
 ## Dokumentasi Screenshot Pengujian
 
