@@ -1,0 +1,41 @@
+# Render Blueprint for ProkerFlow Backend (NestJS + Prisma + Managed PostgreSQL)
+# Deploy frontend separately on Vercel/Netlify with Root Directory = frontend and VITE_API_URL = https://<this-service>.onrender.com
+
+databases:
+  - name: prokerflow-db
+    databaseName: prokerflow_db
+    user: prokerflow_user
+    plan: free
+
+services:
+  - type: web
+    name: prokerflow-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci && npm run build:prod
+    startCommand: npm run start:deploy
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: prokerflow-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: CORS_ORIGIN
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-2.5-flash
+      - key: AI_API_KEY
+        sync: false

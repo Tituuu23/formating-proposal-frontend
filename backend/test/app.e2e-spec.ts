@@ -52,7 +52,7 @@ describe('ProkerFlow Proposals API + PostgreSQL + JWT Auth & Security (e2e)', ()
     await app.close();
   });
 
-  it('GET / returns API info with Helmet security headers', async () => {
+  it('GET / returns API info with Helmet security headers and GET /health verifies PostgreSQL', async () => {
     const res = await request(app.getHttpServer()).get('/').expect(200);
     expect(res.body.name).toBe('ProkerFlow API');
     expect(res.body.storage).toBe('PostgreSQL + Prisma ORM');
@@ -60,6 +60,12 @@ describe('ProkerFlow Proposals API + PostgreSQL + JWT Auth & Security (e2e)', ()
     expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(res.headers['content-security-policy']).toBeDefined();
     expect(res.headers['x-powered-by']).toBeUndefined();
+
+    const healthRes = await request(app.getHttpServer())
+      .get('/health')
+      .expect(200);
+    expect(healthRes.body.status).toBe('ok');
+    expect(healthRes.body.database).toBe('connected');
   });
 
   it('Rejects unauthenticated or invalid-token requests to private endpoints with 401', async () => {
